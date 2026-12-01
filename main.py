@@ -1,12 +1,12 @@
 import os
 import asyncio
-from maxapi import Bot, Dispatcher, Command, InlineKeyboardBuilder
+from maxapi import Bot, Dispatcher
+from maxapi.filters.command import CommandStart
+from maxapi.types import MessageCreated, MessageCallback
+from maxapi.types.attachments.buttons import CallbackButton
+from maxapi.utils.inline_keyboard import InlineKeyboardBuilder
 
 # ============ ДАННЫЕ ИЗ МАТРИЦЫ ============
-# Каждый шаг: id -> {text, buttons: [(label, payload)]}
-# payload = "back" для "Вернуться назад" или id следующего шага
-# Если buttons пустой — это конец ветки, показываем "В начало"
-
 SCENARIOS = {
     # ===== КОРНЕВОЕ МЕНЮ =====
     "root": {
@@ -233,11 +233,9 @@ SCENARIOS = {
     },
 }
 
-
 # ============ БОТ ============
 bot = Bot(token=os.environ["MAX_BOT_TOKEN"])
 dp = Dispatcher()
-
 
 def build_keyboard(step_id: str):
     """Собирает клавиатуру для шага."""
@@ -248,21 +246,15 @@ def build_keyboard(step_id: str):
     builder = InlineKeyboardBuilder()
     buttons = step.get("buttons", [])
     
-    # Если есть кнопки сценария
     if buttons:
         for label, payload in buttons:
-            builder.callback(label, payload)
-        # Добавляем "Назад" если это не корень
+            builder.row(CallbackButton(text=label, payload=payload))
         if step_id != "root":
-            builder.callback("◀ Вернуться назад", "back")
-            builder.adjust(1)
+            builder.row(CallbackButton(text="◀ Вернуться назад", payload="back"))
     else:
-        # Конец ветки — только "В начало"
-        builder.callback("🏠 В начало", "root")
-        builder.adjust(1)
+        builder.row(CallbackButton(text="🏠 В начало", payload="root"))
     
-    return builder
-
+    return builder.as_markup()
 
 async def send_step(chat_id: int, step_id: str):
     """Отправляет шаг пользователю."""
@@ -271,30 +263,30 @@ async def send_step(chat_id: int, step_id: str):
         step = SCENARIOS["root"]
     
     keyboard = build_keyboard(step_id)
-    await bot.send_message(chat_id=chat_id, text=step["text"], keyboard=keyboard)
-
+    await bot.send_message(
+        chat_id=chat_id,
+        text=step["text"],
+        attachments=[keyboard] if keyboard else None
+    )
 
 # Храним историю пользователя для кнопки "Назад"
 user_history: dict[int, list[str]] = {}
 
-
-@dp.message_created(Command("start"))
-async def handle_start(event):
+@dp.message_created(CommandStart())
+async def handle_start(event: MessageCreated):
     user_id = event.message.sender.user_id
     user_history[user_id] = []
     await send_step(user_id, "root")
 
-
 @dp.message_created()
-async def handle_any_message(event):
+async def handle_any_message(event: MessageCreated):
     # Любое сообщение — показываем корень
     user_id = event.message.sender.user_id
     user_history[user_id] = []
     await send_step(user_id, "root")
 
-
 @dp.message_callback()
-async def handle_callback(event):
+async def handle_callback(event: MessageCallback):
     user_id = event.callback.user.user_id
     payload = event.callback.payload
     
@@ -317,24 +309,14 @@ async def handle_callback(event):
         return
     
     # Обычный переход по кнопке
-    # Сохраняем текущий шаг в историю (если знаем откуда пришли)
-    # Для простоты: ищем какой шаг содержит этот payload как next
-    # Но проще: перед отправкой нового шага, текущий шаг был каким-то
-    # Мы не знаем текущий явно. Сохраним в user_history[user_id] последний показанный шаг.
-    # При нажатии кнопки — добавляем текущий шаг в историю.
-    
-    # Найдём текущий шаг: это последний элемент истории, либо root
     current = user_history[user_id][-1] if user_history[user_id] else "root"
     user_history[user_id].append(current)
     
-    # Отправляем новый шаг
     await send_step(user_id, payload)
-
 
 async def main():
     print("Бот запущен...")
     await dp.start_polling(bot)
-
 
 if __name__ == "__main__":
     asyncio.run(main())
