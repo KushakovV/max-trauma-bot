@@ -252,6 +252,7 @@ user_history: dict[int, list[str]] = {}
 # 1. Обработка команды /start
 @dp.message_created(CommandStart())
 async def handle_start(event: MessageCreated):
+    print(f"DEBUG: Получена команда /start от {event.message.sender.user_id}")
     user_id = event.message.sender.user_id
     user_history[user_id] = []
     
@@ -265,22 +266,30 @@ async def handle_start(event: MessageCreated):
 # 2. Обработка самого первого запуска бота (нажатие кнопки "Начать")
 @dp.bot_started()
 async def handle_bot_started(event: BotStarted):
-    # В Webhook-событии bot_started пользователь доступен в event.user
-    user_id = event.user.user_id if hasattr(event, 'user') else None
-    if not user_id:
-        # Если структура другая, пробуем chat_id
-        user_id = event.chat_id
+    print(f"DEBUG: ПОЙМАНО СОБЫТИЕ BOT_STARTED! Данные: {event}")
     
+    # В Webhook-событии bot_started пользователь находится в event.user
+    user_id = None
+    if hasattr(event, 'user') and event.user:
+        user_id = event.user.user_id
+    elif hasattr(event, 'chat_id'):
+        # Запасной вариант, если структура другая
+        user_id = event.chat_id
+        
     if user_id:
+        print(f"DEBUG: Отправляем меню пользователю {user_id}")
         user_history[user_id] = []
         step = SCENARIOS["root"]
         keyboard = build_keyboard("root")
-        # Отправляем приветствие. В MAX для личных диалогов используем user_id
+        
+        # Отправляем через bot.send_message, так как нет объекта message
         await bot.send_message(
             user_id=user_id,
             text=step["text"],
             attachments=[keyboard] if keyboard else None
         )
+    else:
+        print("DEBUG: ОШИБКА! Не удалось найти user_id в событии BotStarted")
 
 # 3. Обработка любых других сообщений (показываем меню заново)
 @dp.message_created()
@@ -328,13 +337,17 @@ async def handle_callback(event: MessageCallback):
     )
 
 async def main():
-    print("Бот запущен (Webhook)...")
-    # Запускаем Webhook-сервер на порту 8080 (или PORT из окружения)
-    port = int(os.environ.get('PORT', 8080))
+    print("Бот запущен (Webhook с секретом)...")
+    port = int(os.environ.get('PORT', 3000))
+    
+    # Тот самый секрет, который мы добавили
+    WEBHOOK_SECRET = "my-super-secret-key-123" 
+    
     await dp.handle_webhook(
         bot=bot,
         host='0.0.0.0',
         port=port,
+        secret=WEBHOOK_SECRET,
     )
 
 if __name__ == "__main__":
