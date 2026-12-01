@@ -256,15 +256,16 @@ def build_keyboard(step_id: str):
     
     return builder.as_markup()
 
-async def send_step(chat_id: int, step_id: str):
-    """Отправляет шаг пользователю."""
+async def send_step_to_user(user_id: int, step_id: str):
+    """Отправляет шаг пользователю в личный диалог (по user_id)."""
     step = SCENARIOS.get(step_id)
     if not step:
         step = SCENARIOS["root"]
     
     keyboard = build_keyboard(step_id)
+    # В MAX для личных диалогов отправка идет по user_id, а не по chat_id
     await bot.send_message(
-        chat_id=chat_id,
+        user_id=user_id, 
         text=step["text"],
         attachments=[keyboard] if keyboard else None
     )
@@ -277,22 +278,22 @@ user_history: dict[int, list[str]] = {}
 async def handle_start(event: MessageCreated):
     user_id = event.message.sender.user_id
     user_history[user_id] = []
-    await send_step(user_id, "root")
+    await send_step_to_user(user_id, "root")
 
 # 2. Обработка самого первого запуска бота (нажатие кнопки "Начать")
 @dp.bot_started()
 async def handle_bot_started(event: BotStarted):
-    # В MAX у события BotStarted ID чата обычно совпадает с ID пользователя
-    user_id = event.chat_id 
+    # В событии BotStarted пытаемся получить user_id, если его нет - используем chat_id (в личке они обычно совпадают)
+    user_id = getattr(event, 'user_id', None) or event.chat_id
     user_history[user_id] = []
-    await send_step(user_id, "root")
+    await send_step_to_user(user_id, "root")
 
 # 3. Обработка любых других сообщений (показываем меню заново)
 @dp.message_created()
 async def handle_any_message(event: MessageCreated):
     user_id = event.message.sender.user_id
     user_history[user_id] = []
-    await send_step(user_id, "root")
+    await send_step_to_user(user_id, "root")
 
 # 4. Обработка нажатий на кнопки
 @dp.message_callback()
@@ -307,22 +308,22 @@ async def handle_callback(event: MessageCallback):
     if payload == "back":
         if user_history[user_id]:
             prev = user_history[user_id].pop()
-            await send_step(user_id, prev)
+            await send_step_to_user(user_id, prev)
         else:
-            await send_step(user_id, "root")
+            await send_step_to_user(user_id, "root")
         return
     
     # Обработка "В начало"
     if payload == "root":
         user_history[user_id] = []
-        await send_step(user_id, "root")
+        await send_step_to_user(user_id, "root")
         return
     
     # Обычный переход по кнопке
     current = user_history[user_id][-1] if user_history[user_id] else "root"
     user_history[user_id].append(current)
     
-    await send_step(user_id, payload)
+    await send_step_to_user(user_id, payload)
 
 async def main():
     print("Бот запущен...")
