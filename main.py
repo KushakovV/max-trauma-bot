@@ -266,30 +266,33 @@ async def handle_start(event: MessageCreated):
 # 2. Обработка самого первого запуска бота (нажатие кнопки "Начать")
 @dp.bot_started()
 async def handle_bot_started(event: BotStarted):
-    print(f"DEBUG: ПОЙМАНО СОБЫТИЕ BOT_STARTED! Данные: {event}")
-    
+    # Принудительно извлекаем user_id из вложенного объекта user
     # В Webhook-событии bot_started пользователь находится в event.user
-    user_id = None
-    if hasattr(event, 'user') and event.user:
-        user_id = event.user.user_id
-    elif hasattr(event, 'chat_id'):
-        # Запасной вариант, если структура другая
-        user_id = event.chat_id
-        
-    if user_id:
-        print(f"DEBUG: Отправляем меню пользователю {user_id}")
-        user_history[user_id] = []
-        step = SCENARIOS["root"]
-        keyboard = build_keyboard("root")
-        
-        # Отправляем через bot.send_message, так как нет объекта message
-        await bot.send_message(
-            user_id=user_id,
-            text=step["text"],
-            attachments=[keyboard] if keyboard else None
-        )
-    else:
-        print("DEBUG: ОШИБКА! Не удалось найти user_id в событии BotStarted")
+    try:
+        # Пытаемся достать user_id из разных возможных мест
+        user_id = None
+        if hasattr(event, 'user') and event.user and hasattr(event.user, 'user_id'):
+            user_id = event.user.user_id
+        elif hasattr(event, 'chat_id'):
+            # Запасной вариант, если структура другая
+            user_id = event.chat_id
+            
+        if user_id:
+            print(f"DEBUG: Отправляем меню пользователю {user_id} (из BotStarted)")
+            user_history[user_id] = []
+            step = SCENARIOS["root"]
+            keyboard = build_keyboard("root")
+            
+            # Отправляем через bot.send_message, так как нет объекта message
+            await bot.send_message(
+                user_id=user_id,
+                text=step["text"],
+                attachments=[keyboard] if keyboard else None
+            )
+        else:
+            print("DEBUG: ОШИБКА! Не удалось найти user_id в событии BotStarted")
+    except Exception as e:
+        print(f"DEBUG: КРИТИЧЕСКАЯ ОШИБКА в handle_bot_started: {e}")
 
 # 3. Обработка любых других сообщений (показываем меню заново)
 @dp.message_created()
