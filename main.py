@@ -2,13 +2,12 @@ import os
 import asyncio
 from maxapi import Bot, Dispatcher
 from maxapi.filters.command import CommandStart
-from maxapi.types import MessageCreated, MessageCallback, BotStarted
+from maxapi.types import MessageCreated, MessageCallback
 from maxapi.types.attachments.buttons import CallbackButton
 from maxapi.utils.inline_keyboard import InlineKeyboardBuilder
 
 # ============ ДАННЫЕ ИЗ МАТРИЦЫ ============
 SCENARIOS = {
-    # ===== КОРНЕВОЕ МЕНЮ =====
     "root": {
         "text": "Здравствуйте! Здесь можно разобраться, что делать, если вы столкнулись с травлей в школе. Выберите, кто вы:",
         "buttons": [
@@ -18,8 +17,6 @@ SCENARIOS = {
             ("Памятка для педагога и родителя", "memo"),
         ]
     },
-    
-    # ===== ВЕТКА: ШКОЛЬНИК =====
     "student": {
         "text": "Расскажи, какая ситуация ближе к твоей?",
         "buttons": [
@@ -98,8 +95,6 @@ SCENARIOS = {
         "text": "Если тебе или другому школьнику сейчас угрожает опасность, не оставайся один. Сразу обратись к взрослому рядом. При непосредственной угрозе жизни или здоровью необходимо обращаться в полицию и звонить родителям.\n\nЕсли не понимаешь, как об этом рассказать, позвони на специальные бесплатные горячие линии:\n\nДетский телефон доверия: 8 800 2000 122.\nЛиния психологической помощи «Школа доверия»: 8 800 707-02-01.",
         "buttons": []
     },
-    
-    # ===== ВЕТКА: РОДИТЕЛЬ =====
     "parent": {
         "text": "Что произошло?",
         "buttons": [
@@ -167,8 +162,6 @@ SCENARIOS = {
         "text": "Начните с классного руководителя и администрации школы. При необходимости подключите педагога-психолога и социального педагога. Если есть непосредственная угроза жизни или здоровью ребёнка, необходимо обращаться в полицию.\n\nЧтобы получить совет о том, как общаться с ребёнком, как найти подходящие слова и что делать, вы можете обратиться на бесплатные круглосуточные горячие линии:\n\nДетский телефон доверия: 8 800 2000 122.\nЛиния психологической помощи «Школа доверия»: 8 800 707-02-01.",
         "buttons": []
     },
-    
-    # ===== ВЕТКА: СПЕЦИАЛИСТ =====
     "specialist": {
         "text": "С какой ситуацией вы столкнулись?",
         "buttons": [
@@ -225,8 +218,6 @@ SCENARIOS = {
         "text": "Алгоритм\n1. Остановить травлю и обеспечить безопасность.\n2. Отдельно выслушать участников.\n3. Зафиксировать факты.\n4. Уведомить администрацию и родителей в рамках принятого порядка.\n5. Подключить специалистов.\n6. Составить план работы с пострадавшим, инициаторами и группой.\n7. Контролировать повторные эпизоды и корректировать меры.\nВ сложной ситуации лучше всегда обращаться к специалистам. Вы можете получить бесплатную круглосуточную консультацию от профессиональных психологов на горячих линиях:\n\nДетский телефон доверия: 8 800 2000 122.\nЛиния психологической помощи «Школа доверия»: 8 800 707-02-01.",
         "buttons": []
     },
-    
-    # ===== ПАМЯТКА =====
     "memo": {
         "text": "Травля — это систематическое причинение вреда, которое требует немедленного вмешательства взрослых и влечет за собой дисциплинарную, административную или уголовную ответственность.\n\nРодителям и педагогам необходимо остановить происходящее, выслушать пострадавшего без обвинений, зафиксировать факты и составить четкий план действий со школой и специалистами.\n\nЗа бесплатной психологической помощью можно обратиться на круглосуточные горячие линии:\n\nДетский телефон доверия: 8 800 2000 122.\nЛиния психологической помощи «Школа доверия»: 8 800 707-02-01.",
         "buttons": []
@@ -238,7 +229,6 @@ bot = Bot(token=os.environ["MAX_BOT_TOKEN"])
 dp = Dispatcher()
 
 def build_keyboard(step_id: str):
-    """Собирает клавиатуру для шага."""
     step = SCENARIOS.get(step_id)
     if not step:
         return None
@@ -257,45 +247,33 @@ def build_keyboard(step_id: str):
     return builder.as_markup()
 
 async def send_step_to_user(user_id: int, step_id: str):
-    """Отправляет шаг пользователю в личный диалог (по user_id)."""
     step = SCENARIOS.get(step_id)
     if not step:
         step = SCENARIOS["root"]
     
     keyboard = build_keyboard(step_id)
-    # В MAX для личных диалогов отправка идет по user_id, а не по chat_id
+    
+    # Отправляем строго по user_id
     await bot.send_message(
         user_id=user_id, 
         text=step["text"],
         attachments=[keyboard] if keyboard else None
     )
 
-# Храним историю пользователя для кнопки "Назад"
 user_history: dict[int, list[str]] = {}
 
-# 1. Обработка команды /start
 @dp.message_created(CommandStart())
 async def handle_start(event: MessageCreated):
     user_id = event.message.sender.user_id
     user_history[user_id] = []
     await send_step_to_user(user_id, "root")
 
-# 2. Обработка самого первого запуска бота (нажатие кнопки "Начать")
-@dp.bot_started()
-async def handle_bot_started(event: BotStarted):
-    # В событии BotStarted пытаемся получить user_id, если его нет - используем chat_id (в личке они обычно совпадают)
-    user_id = getattr(event, 'user_id', None) or event.chat_id
-    user_history[user_id] = []
-    await send_step_to_user(user_id, "root")
-
-# 3. Обработка любых других сообщений (показываем меню заново)
 @dp.message_created()
 async def handle_any_message(event: MessageCreated):
     user_id = event.message.sender.user_id
     user_history[user_id] = []
     await send_step_to_user(user_id, "root")
 
-# 4. Обработка нажатий на кнопки
 @dp.message_callback()
 async def handle_callback(event: MessageCallback):
     user_id = event.callback.user.user_id
@@ -304,7 +282,6 @@ async def handle_callback(event: MessageCallback):
     if user_id not in user_history:
         user_history[user_id] = []
     
-    # Обработка "Назад"
     if payload == "back":
         if user_history[user_id]:
             prev = user_history[user_id].pop()
@@ -313,20 +290,18 @@ async def handle_callback(event: MessageCallback):
             await send_step_to_user(user_id, "root")
         return
     
-    # Обработка "В начало"
     if payload == "root":
         user_history[user_id] = []
         await send_step_to_user(user_id, "root")
         return
     
-    # Обычный переход по кнопке
     current = user_history[user_id][-1] if user_history[user_id] else "root"
     user_history[user_id].append(current)
     
     await send_step_to_user(user_id, payload)
 
 async def main():
-    print("Бот запущен...")
+    print("Бот запущен без BotStarted...")
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
