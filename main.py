@@ -1,8 +1,7 @@
 import os
 import asyncio
 from maxapi import Bot, Dispatcher
-from maxapi.filters.command import CommandStart
-from maxapi.types import MessageCreated, MessageCallback, BotStarted
+from maxapi.types import BotStarted, MessageCallback
 from maxapi.types.attachments.buttons import CallbackButton
 from maxapi.utils.inline_keyboard import InlineKeyboardBuilder
 
@@ -249,65 +248,33 @@ def build_keyboard(step_id: str):
 # Храним историю пользователя для кнопки "Назад"
 user_history: dict[int, list[str]] = {}
 
-# 1. Обработка команды /start
-@dp.message_created(CommandStart())
-async def handle_start(event: MessageCreated):
-    print(f"DEBUG: Получена команда /start от {event.message.sender.user_id}")
-    user_id = event.message.sender.user_id
-    user_history[user_id] = []
-    
-    step = SCENARIOS["root"]
-    keyboard = build_keyboard("root")
-    await event.message.answer(
-        text=step["text"],
-        attachments=[keyboard] if keyboard else None
-    )
-
-# 2. Обработка самого первого запуска бота (нажатие кнопки "Начать")
+# 1. ГЛАВНЫЙ ОБРАБОТЧИК: Кнопка "Начать"
 @dp.bot_started()
 async def handle_bot_started(event: BotStarted):
-    # Принудительно извлекаем user_id из вложенного объекта user
-    # В Webhook-событии bot_started пользователь находится в event.user
-    try:
-        # Пытаемся достать user_id из разных возможных мест
-        user_id = None
-        if hasattr(event, 'user') and event.user and hasattr(event.user, 'user_id'):
-            user_id = event.user.user_id
-        elif hasattr(event, 'chat_id'):
-            # Запасной вариант, если структура другая
-            user_id = event.chat_id
-            
-        if user_id:
-            print(f"DEBUG: Отправляем меню пользователю {user_id} (из BotStarted)")
-            user_history[user_id] = []
-            step = SCENARIOS["root"]
-            keyboard = build_keyboard("root")
-            
-            # Отправляем через bot.send_message, так как нет объекта message
-            await bot.send_message(
-                user_id=user_id,
-                text=step["text"],
-                attachments=[keyboard] if keyboard else None
-            )
-        else:
-            print("DEBUG: ОШИБКА! Не удалось найти user_id в событии BotStarted")
-    except Exception as e:
-        print(f"DEBUG: КРИТИЧЕСКАЯ ОШИБКА в handle_bot_started: {e}")
-
-# 3. Обработка любых других сообщений (показываем меню заново)
-@dp.message_created()
-async def handle_any_message(event: MessageCreated):
-    user_id = event.message.sender.user_id
-    user_history[user_id] = []
+    print(f"DEBUG: BOT_STARTED ПОЛУЧЕН! event={event}")
     
-    step = SCENARIOS["root"]
-    keyboard = build_keyboard("root")
-    await event.message.answer(
-        text=step["text"],
-        attachments=[keyboard] if keyboard else None
-    )
+    # В Webhook-событии bot_started пользователь лежит в event.user
+    user_id = None
+    if hasattr(event, 'user') and event.user:
+        user_id = event.user.user_id
+    elif hasattr(event, 'chat_id'):
+        user_id = event.chat_id
+        
+    if user_id:
+        print(f"DEBUG: Отправляем меню пользователю {user_id}")
+        user_history[user_id] = []
+        step = SCENARIOS["root"]
+        keyboard = build_keyboard("root")
+        
+        await bot.send_message(
+            user_id=user_id,
+            text=step["text"],
+            attachments=[keyboard] if keyboard else None
+        )
+    else:
+        print("DEBUG: ОШИБКА! Не удалось найти user_id в BotStarted")
 
-# 4. Обработка нажатий на кнопки
+# 2. Обработка нажатий на кнопки
 @dp.message_callback()
 async def handle_callback(event: MessageCallback):
     user_id = event.callback.sender.user_id
@@ -340,17 +307,13 @@ async def handle_callback(event: MessageCallback):
     )
 
 async def main():
-    print("Бот запущен (Webhook с секретом)...")
+    print("Бот запущен (Webhook, только bot_started и кнопки)...")
     port = int(os.environ.get('PORT', 3000))
-    
-    # Тот самый секрет, который мы добавили
-    WEBHOOK_SECRET = "my-super-secret-key-123" 
     
     await dp.handle_webhook(
         bot=bot,
         host='0.0.0.0',
         port=port,
-        secret=WEBHOOK_SECRET,
     )
 
 if __name__ == "__main__":
