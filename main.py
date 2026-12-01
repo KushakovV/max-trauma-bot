@@ -2,7 +2,7 @@ import os
 import asyncio
 from maxapi import Bot, Dispatcher
 from maxapi.filters.command import CommandStart
-from maxapi.types import MessageCreated, MessageCallback
+from maxapi.types import MessageCreated, MessageCallback, BotStarted
 from maxapi.types.attachments.buttons import CallbackButton
 from maxapi.utils.inline_keyboard import InlineKeyboardBuilder
 
@@ -272,19 +272,29 @@ async def send_step(chat_id: int, step_id: str):
 # Храним историю пользователя для кнопки "Назад"
 user_history: dict[int, list[str]] = {}
 
+# 1. Обработка команды /start
 @dp.message_created(CommandStart())
 async def handle_start(event: MessageCreated):
     user_id = event.message.sender.user_id
     user_history[user_id] = []
     await send_step(user_id, "root")
 
+# 2. Обработка самого первого запуска бота (нажатие кнопки "Начать")
+@dp.bot_started()
+async def handle_bot_started(event: BotStarted):
+    # В MAX у события BotStarted ID чата обычно совпадает с ID пользователя
+    user_id = event.chat_id 
+    user_history[user_id] = []
+    await send_step(user_id, "root")
+
+# 3. Обработка любых других сообщений (показываем меню заново)
 @dp.message_created()
 async def handle_any_message(event: MessageCreated):
-    # Любое сообщение — показываем корень
     user_id = event.message.sender.user_id
     user_history[user_id] = []
     await send_step(user_id, "root")
 
+# 4. Обработка нажатий на кнопки
 @dp.message_callback()
 async def handle_callback(event: MessageCallback):
     user_id = event.callback.user.user_id
