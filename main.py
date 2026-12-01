@@ -246,62 +246,69 @@ def build_keyboard(step_id: str):
     
     return builder.as_markup()
 
-async def send_step_to_user(user_id: int, step_id: str):
-    step = SCENARIOS.get(step_id)
-    if not step:
-        step = SCENARIOS["root"]
-    
-    keyboard = build_keyboard(step_id)
-    
-    # Отправляем строго по user_id
-    await bot.send_message(
-        user_id=user_id, 
-        text=step["text"],
-        attachments=[keyboard] if keyboard else None
-    )
-
+# Храним историю пользователя для кнопки "Назад"
 user_history: dict[int, list[str]] = {}
 
 @dp.message_created(CommandStart())
 async def handle_start(event: MessageCreated):
     user_id = event.message.sender.user_id
     user_history[user_id] = []
-    await send_step_to_user(user_id, "root")
+    
+    step = SCENARIOS["root"]
+    keyboard = build_keyboard("root")
+    # Используем answer() — он сам подставит правильный адрес
+    await event.message.answer(
+        text=step["text"],
+        attachments=[keyboard] if keyboard else None
+    )
 
 @dp.message_created()
 async def handle_any_message(event: MessageCreated):
     user_id = event.message.sender.user_id
     user_history[user_id] = []
-    await send_step_to_user(user_id, "root")
+    
+    step = SCENARIOS["root"]
+    keyboard = build_keyboard("root")
+    await event.message.answer(
+        text=step["text"],
+        attachments=[keyboard] if keyboard else None
+    )
 
 @dp.message_callback()
 async def handle_callback(event: MessageCallback):
-    user_id = event.callback.user.user_id
+    # ВАЖНО: в maxapi 1.2.4 ID пользователя лежит в sender, а не в user!
+    user_id = event.callback.sender.user_id
     payload = event.callback.payload
     
     if user_id not in user_history:
         user_history[user_id] = []
     
+    next_step = "root"
+    
     if payload == "back":
         if user_history[user_id]:
-            prev = user_history[user_id].pop()
-            await send_step_to_user(user_id, prev)
+            next_step = user_history[user_id].pop()
         else:
-            await send_step_to_user(user_id, "root")
-        return
-    
-    if payload == "root":
+            next_step = "root"
+    elif payload == "root":
         user_history[user_id] = []
-        await send_step_to_user(user_id, "root")
-        return
+        next_step = "root"
+    else:
+        current = user_history[user_id][-1] if user_history[user_id] else "root"
+        user_history[user_id].append(current)
+        next_step = payload
     
-    current = user_history[user_id][-1] if user_history[user_id] else "root"
-    user_history[user_id].append(current)
+    step = SCENARIOS.get(next_step, SCENARIOS["root"])
+    keyboard = build_keyboard(next_step)
     
-    await send_step_to_user(user_id, payload)
+    # Используем event.answer() для ответа на callback
+    await event.answer(
+        text=step["text"],
+        attachments=[keyboard] if keyboard else None
+    )
 
 async def main():
-    print("Бот запущен без BotStarted...")
+    print("Бот запущен (ВЕРСИЯ 4.0 - FIXED) ...")
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
