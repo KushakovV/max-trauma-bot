@@ -2,7 +2,7 @@ import os
 import asyncio
 from maxapi import Bot, Dispatcher
 from maxapi.filters.command import CommandStart
-from maxapi.types import MessageCreated, MessageCallback
+from maxapi.types import MessageCreated, MessageCallback, BotStarted
 from maxapi.types.attachments.buttons import CallbackButton
 from maxapi.utils.inline_keyboard import InlineKeyboardBuilder
 
@@ -249,6 +249,7 @@ def build_keyboard(step_id: str):
 # Храним историю пользователя для кнопки "Назад"
 user_history: dict[int, list[str]] = {}
 
+# 1. Обработка команды /start
 @dp.message_created(CommandStart())
 async def handle_start(event: MessageCreated):
     user_id = event.message.sender.user_id
@@ -256,12 +257,32 @@ async def handle_start(event: MessageCreated):
     
     step = SCENARIOS["root"]
     keyboard = build_keyboard("root")
-    # event.message.answer() автоматически использует user_id из события
     await event.message.answer(
         text=step["text"],
         attachments=[keyboard] if keyboard else None
     )
 
+# 2. Обработка самого первого запуска бота (нажатие кнопки "Начать")
+@dp.bot_started()
+async def handle_bot_started(event: BotStarted):
+    # В Webhook-событии bot_started пользователь доступен в event.user
+    user_id = event.user.user_id if hasattr(event, 'user') else None
+    if not user_id:
+        # Если структура другая, пробуем chat_id
+        user_id = event.chat_id
+    
+    if user_id:
+        user_history[user_id] = []
+        step = SCENARIOS["root"]
+        keyboard = build_keyboard("root")
+        # Отправляем приветствие. В MAX для личных диалогов используем user_id
+        await bot.send_message(
+            user_id=user_id,
+            text=step["text"],
+            attachments=[keyboard] if keyboard else None
+        )
+
+# 3. Обработка любых других сообщений (показываем меню заново)
 @dp.message_created()
 async def handle_any_message(event: MessageCreated):
     user_id = event.message.sender.user_id
@@ -274,9 +295,9 @@ async def handle_any_message(event: MessageCreated):
         attachments=[keyboard] if keyboard else None
     )
 
+# 4. Обработка нажатий на кнопки
 @dp.message_callback()
 async def handle_callback(event: MessageCallback):
-    # В maxapi 1.2.4 ID пользователя в callback лежит в sender.user_id
     user_id = event.callback.sender.user_id
     payload = event.callback.payload
     
@@ -301,15 +322,20 @@ async def handle_callback(event: MessageCallback):
     step = SCENARIOS.get(next_step, SCENARIOS["root"])
     keyboard = build_keyboard(next_step)
     
-    # event.answer() для callback автоматически использует правильный адрес
     await event.answer(
         text=step["text"],
         attachments=[keyboard] if keyboard else None
     )
 
 async def main():
-    print("Бот запущен (ФИНАЛЬНАЯ ВЕРСИЯ - БЕЗ CHAT_ID) ...")
-    await dp.start_polling(bot)
+    print("Бот запущен (Webhook)...")
+    # Запускаем Webhook-сервер на порту 8080 (или PORT из окружения)
+    port = int(os.environ.get('PORT', 8080))
+    await dp.handle_webhook(
+        bot=bot,
+        host='0.0.0.0',
+        port=port,
+    )
 
 if __name__ == "__main__":
     asyncio.run(main())
