@@ -307,14 +307,19 @@ async def handle_callback(event: MessageCallback):
     )
 
 async def main():
-    print("Бот запущен (Webhook, только bot_started и кнопки)...")
     port = int(os.environ.get('PORT', 3000))
+    print(f"=====================================")
+    print(f"ЗАПУСК ВЕБХУКА НА ПОРТУ {port}...")
+    print(f"=====================================")
     
-    await dp.handle_webhook(
-        bot=bot,
-        host='0.0.0.0',
-        port=port,
-    )
+    try:
+        await dp.handle_webhook(
+            bot=bot,
+            host='0.0.0.0',
+            port=port,
+        )
+    except Exception as e:
+        print(f"КРИТИЧЕСКАЯ ОШИБКА ПРИ ЗАПУСКЕ: {e}")
 
 if __name__ == "__main__":
     asyncio.run(main())
