@@ -256,7 +256,7 @@ async def handle_start(event: MessageCreated):
     
     step = SCENARIOS["root"]
     keyboard = build_keyboard("root")
-    # Используем answer() — он сам подставит правильный адрес
+    # event.message.answer() автоматически использует user_id из события
     await event.message.answer(
         text=step["text"],
         attachments=[keyboard] if keyboard else None
@@ -276,7 +276,7 @@ async def handle_any_message(event: MessageCreated):
 
 @dp.message_callback()
 async def handle_callback(event: MessageCallback):
-    # ВАЖНО: в maxapi 1.2.4 ID пользователя лежит в sender, а не в user!
+    # В maxapi 1.2.4 ID пользователя в callback лежит в sender.user_id
     user_id = event.callback.sender.user_id
     payload = event.callback.payload
     
@@ -301,14 +301,14 @@ async def handle_callback(event: MessageCallback):
     step = SCENARIOS.get(next_step, SCENARIOS["root"])
     keyboard = build_keyboard(next_step)
     
-    # Используем event.answer() для ответа на callback
+    # event.answer() для callback автоматически использует правильный адрес
     await event.answer(
         text=step["text"],
         attachments=[keyboard] if keyboard else None
     )
 
 async def main():
-    print("Бот запущен (ВЕРСИЯ 4.0 - FIXED) ...")
+    print("Бот запущен (ФИНАЛЬНАЯ ВЕРСИЯ - БЕЗ CHAT_ID) ...")
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
