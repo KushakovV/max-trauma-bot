@@ -257,7 +257,7 @@ async def handle_bot_started(event: BotStarted):
     keyboard = build_keyboard(next_step)
 
     await event.answer(
-        step["text"],          # текст передаём позиционно, без text=
+        message=step["text"],          # <-- именно message=
         attachments=[keyboard] if keyboard else None,
     )
 
