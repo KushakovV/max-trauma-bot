@@ -304,8 +304,8 @@ async def main():
     port = int(os.environ.get('PORT', 3000))
     webhook_secret = os.environ.get('MAX_WEBHOOK_SECRET', 'my_super_secret_2026_bot')  # <-- твой секрет
 
-    # Публичный URL твоего приложения на bothost.ru (без порта!)
-    public_webhook_url = f"https://bot-1796148731-8826-kyshakovvyacheslav.bothost.tech/"
+    # Используем реальный публичный домен твоей платформы (без порта!)
+    public_webhook_url = "https://bot-1794140388-9231-kyshakovvyacheslav.bothost.tech/"
 
     print(f"=====================================")
     print(f"ЗАПУСК ВЕБХУКА НА ПОРТУ {port}...")
@@ -314,14 +314,14 @@ async def main():
     print(f"=====================================")
     
     try:
-        # Подписываем вебхук секретом с публичным URL
+        # Подписываем вебхук секретом с правильным публичным URL
         await bot.subscribe_webhook(
             url=public_webhook_url,
             secret=webhook_secret,
         )
         print("✅ Вебхук успешно подписан секретом.")
         
-        # Запускаем сервер — он слушает порт платформы, но для MAX важен именно публичный URL выше
+        # Запускаем сервер — он слушает порт платформы
         await dp.handle_webhook(
             bot=bot,
             host='0.0.0.0',
