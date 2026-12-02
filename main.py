@@ -302,6 +302,9 @@ async def handle_callback(event: MessageCallback):
 
 async def main():
     port = int(os.environ.get('PORT', 3000))
+    # Секрет для проверки подписи MAX. Задай его в переменных окружения платформы как MAX_WEBHOOK_SECRET.
+    webhook_secret = os.environ.get('MAX_WEBHOOK_SECRET', 'my_super_secret_2026_bot')  # <-- твой секрет
+
     print(f"=====================================")
     print(f"ЗАПУСК ВЕБХУКА НА ПОРТУ {port}...")
     print(f"=====================================")
@@ -311,6 +314,7 @@ async def main():
             bot=bot,
             host='0.0.0.0',
             port=port,
+            secret=webhook_secret,          # <-- добавили проверку секрета
         )
     except Exception as e:
         print(f"КРИТИЧЕСКАЯ ОШИБКА ПРИ ЗАПУСКЕ: {e}")
