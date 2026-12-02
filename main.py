@@ -270,9 +270,9 @@ async def handle_callback(event: MessageCallback):
     if hasattr(event, 'user_id'):
         user_id = event.user_id
     elif hasattr(event, 'from_user') and event.from_user:
-        user_id = event.from_user.user_id  # <-- исправлено с .id на .user_id
+        user_id = event.from_user.id  # <-- именно .id
     elif hasattr(event, 'sender') and event.sender:
-        user_id = event.sender.user_id     # <-- исправлено с .id на .user_id
+        user_id = event.sender.id     # <-- именно .id
     else:
         print(f"⚠️ Не удалось определить user_id из события: {event}")
         return
