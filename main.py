@@ -264,18 +264,8 @@ async def handle_bot_started(event: BotStarted):
 # 2. Обработка нажатий на кнопки — РАБОЧАЯ ВЕРСИЯ
 @dp.message_callback()
 async def handle_callback(event: MessageCallback):
-    # Универсальный способ достать ID пользователя для твоей версии maxapi
-    user_id = None
-
-    if hasattr(event, 'user_id'):
-        user_id = event.user_id
-    elif hasattr(event, 'from_user') and event.from_user:
-        user_id = event.from_user.id  # <-- именно .id
-    elif hasattr(event, 'sender') and event.sender:
-        user_id = event.sender.id     # <-- именно .id
-    else:
-        print(f"⚠️ Не удалось определить user_id из события: {event}")
-        return
+    # Берём user_id напрямую из события — это поле точно есть в твоей версии maxapi
+    user_id = event.user_id
 
     payload = event.callback.payload
 
