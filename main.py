@@ -260,9 +260,8 @@ async def handle_bot_started(event: BotStarted):
 
 # 2. Обработка нажатий на кнопки — РАБОЧАЯ ВЕРСИЯ
 @dp.message_callback()
-async def handle_callback(event: MessageCallback):
-    # Берём user_id напрямую из события — это поле точно есть в твоей версии maxapi
-    user_id = event.user_id
+async def handle_callback(event: MessageCallback, user_id: int):
+    # user_id приходит напрямую аргументом функции
 
     payload = event.callback.payload
 
@@ -285,10 +284,7 @@ async def handle_callback(event: MessageCallback):
     step = SCENARIOS.get(next_step, SCENARIOS["root"])
     keyboard = build_keyboard(next_step)
 
-    await event.answer(
-        text=step["text"],
-        attachments=[keyboard] if keyboard else None,
-    )
+    await event.answer(step["text"])   # только текст сообщения
 
 async def main():
     port = int(os.environ.get('PORT', 3000))
