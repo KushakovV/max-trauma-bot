@@ -1,7 +1,7 @@
 import os
 import asyncio
 from maxapi import Bot, Dispatcher
-from maxapi.types import BotStarted, MessageCallback
+from maxapi.types import BotStarted, MessageCallback, Message
 from maxapi.types.attachments.buttons import CallbackButton
 from maxapi.utils.inline_keyboard import InlineKeyboardBuilder
 
@@ -231,10 +231,10 @@ def build_keyboard(step_id: str):
     step = SCENARIOS.get(step_id)
     if not step:
         return None
-    
+
     builder = InlineKeyboardBuilder()
     buttons = step.get("buttons", [])
-    
+
     if buttons:
         for label, payload in buttons:
             builder.row(CallbackButton(text=label, payload=payload))
@@ -242,49 +242,42 @@ def build_keyboard(step_id: str):
             builder.row(CallbackButton(text="◀ Вернуться назад", payload="back"))
     else:
         builder.row(CallbackButton(text="🏠 В начало", payload="root"))
-    
+
     return builder.as_markup()
 
 # Храним историю пользователя для кнопки "Назад"
 user_history: dict[int, list[str]] = {}
 
-# 1. ГЛАВНЫЙ ОБРАБОТЧИК: Кнопка "Начать"
+# 1. ГЛАВНЫЙ ОБРАБОТЧИК: Кнопка "Начать" — сразу шлёт приветствие
 @dp.bot_started()
 async def handle_bot_started(event: BotStarted):
-    print(f"DEBUG: BOT_STARTED ПОЛУЧЕН! event={event}")
-    
-    # В Webhook-событии bot_started пользователь лежит в event.user
     user_id = None
     if hasattr(event, 'user') and event.user:
         user_id = event.user.user_id
     elif hasattr(event, 'chat_id'):
         user_id = event.chat_id
-        
-    if user_id:
-        print(f"DEBUG: Отправляем меню пользователю {user_id}")
-        user_history[user_id] = []
-        step = SCENARIOS["root"]
-        keyboard = build_keyboard("root")
-        
-        await bot.send_message(
-            user_id=user_id,
-            text=step["text"],
-            attachments=[keyboard] if keyboard else None
-        )
-    else:
-        print("DEBUG: ОШИБКА! Не удалось найти user_id в BotStarted")
+
+    if not user_id:
+        return
+
+    user_history[user_id] = []
+    step = SCENARIOS["root"]
+    keyboard = build_keyboard("root")
+    await bot.send_message(
+        user_id=user_id,
+        text=step["text"],
+        attachments=[keyboard] if keyboard else None,
+    )
 
 # 2. Обработка нажатий на кнопки
 @dp.message_callback()
 async def handle_callback(event: MessageCallback):
     user_id = event.callback.sender.user_id
     payload = event.callback.payload
-    
+
     if user_id not in user_history:
         user_history[user_id] = []
-    
-    next_step = "root"
-    
+
     if payload == "back":
         if user_history[user_id]:
             next_step = user_history[user_id].pop()
@@ -294,32 +287,39 @@ async def handle_callback(event: MessageCallback):
         user_history[user_id] = []
         next_step = "root"
     else:
+        # Сохраняем ТЕКУЩИЙ шаг в историю, затем идём вперёд
         current = user_history[user_id][-1] if user_history[user_id] else "root"
         user_history[user_id].append(current)
         next_step = payload
-    
+
     step = SCENARIOS.get(next_step, SCENARIOS["root"])
     keyboard = build_keyboard(next_step)
-    
+
     await event.answer(
         text=step["text"],
-        attachments=[keyboard] if keyboard else None
+        attachments=[keyboard] if keyboard else None,
+    )
+
+# 3. Fallback: если пользователь что-то написал, а не нажал кнопку
+@dp.message()
+async def handle_text_message(event: Message):
+    user_id = event.chat_id
+    if user_id not in user_history:
+        user_history[user_id] = []
+    step = SCENARIOS["root"]
+    keyboard = build_keyboard("root")
+    await event.answer(
+        text=step["text"],
+        attachments=[keyboard] if keyboard else None,
     )
 
 async def main():
     port = int(os.environ.get('PORT', 3000))
-    print(f"=====================================")
-    print(f"ЗАПУСК ВЕБХУКА НА ПОРТУ {port}...")
-    print(f"=====================================")
-    
-    try:
-        await dp.handle_webhook(
-            bot=bot,
-            host='0.0.0.0',
-            port=port,
-        )
-    except Exception as e:
-        print(f"КРИТИЧЕСКАЯ ОШИБКА ПРИ ЗАПУСКЕ: {e}")
+    await dp.handle_webhook(
+        bot=bot,
+        host='0.0.0.0',
+        port=port,
+    )
 
 if __name__ == "__main__":
     asyncio.run(main())
