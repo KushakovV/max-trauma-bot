@@ -272,7 +272,7 @@ async def handle_bot_started(event: BotStarted):
 # 2. Обработка нажатий на кнопки
 @dp.message_callback()
 async def handle_callback(event: MessageCallback):
-    # В этой версии maxapi user_id лежит прямо в event.user_id
+    # ID пользователя берём из самого события, а не из вложенного callback
     user_id = event.user_id
     payload = event.callback.payload
 
