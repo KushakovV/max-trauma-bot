@@ -310,11 +310,18 @@ async def main():
     print(f"=====================================")
     
     try:
+        # Подписываем вебхук секретом — это обязательно для проверки X-Max-Bot-Api-Secret
+        await bot.subscribe_webhook(
+            url=f"https://{os.environ.get('HOST', 'localhost')}:{port}/",
+            secret=webhook_secret,
+        )
+        
+        # Запускаем сервер с тем же секретом
         await dp.handle_webhook(
             bot=bot,
             host='0.0.0.0',
             port=port,
-            secret=webhook_secret,          # <-- добавили проверку секрета
+            secret=webhook_secret,
         )
     except Exception as e:
         print(f"КРИТИЧЕСКАЯ ОШИБКА ПРИ ЗАПУСКЕ: {e}")
