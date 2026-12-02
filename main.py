@@ -268,8 +268,18 @@ async def handle_bot_started(event: BotStarted):
 # 2. Обработка нажатий на кнопки — ИСПРАВЛЕНО: берём user_id из event.user_id
 @dp.message_callback()
 async def handle_callback(event: MessageCallback):
-    # ID пользователя берём напрямую из события
-    user_id = event.user_id
+    # Пробуем все места, где может быть user_id
+    if hasattr(event, 'user_id'):
+        user_id = event.user_id
+    elif hasattr(event, 'from_user') and event.from_user:
+        user_id = event.from_user.id
+    elif hasattr(event, 'sender') and event.sender:
+        user_id = event.sender.id
+    else:
+        # Если совсем ничего нет — логируем и выходим
+        print(f"Не удалось определить user_id из события: {event}")
+        return
+
     payload = event.callback.payload
 
     if user_id not in user_history:
