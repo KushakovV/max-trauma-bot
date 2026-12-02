@@ -272,7 +272,8 @@ async def handle_bot_started(event: BotStarted):
 # 2. Обработка нажатий на кнопки
 @dp.message_callback()
 async def handle_callback(event: MessageCallback):
-    user_id = event.callback.sender.user_id
+    # В новых версиях maxapi user_id лежит прямо в event.callback.user_id
+    user_id = event.callback.user_id
     payload = event.callback.payload
 
     if user_id not in user_history:
@@ -287,7 +288,7 @@ async def handle_callback(event: MessageCallback):
         user_history[user_id] = []
         next_step = "root"
     else:
-        # Сохраняем ТЕКУЩИЙ шаг в историю, затем идём вперёд
+        # Сохраняем текущий шаг в историю, затем идём вперёд
         current = user_history[user_id][-1] if user_history[user_id] else "root"
         user_history[user_id].append(current)
         next_step = payload
