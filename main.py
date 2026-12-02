@@ -302,19 +302,20 @@ async def handle_callback(event: MessageCallback):
 
 async def main():
     port = int(os.environ.get('PORT', 3000))
-    # Секрет для проверки подписи MAX. Задай его в переменных окружения платформы как MAX_WEBHOOK_SECRET.
     webhook_secret = os.environ.get('MAX_WEBHOOK_SECRET', 'my_super_secret_2026_bot')  # <-- твой секрет
 
     print(f"=====================================")
     print(f"ЗАПУСК ВЕБХУКА НА ПОРТУ {port}...")
+    print(f"Используемый secret: {webhook_secret}")
     print(f"=====================================")
     
     try:
-        # Подписываем вебхук секретом — это обязательно для проверки X-Max-Bot-Api-Secret
+        # Подписываем вебхук секретом
         await bot.subscribe_webhook(
             url=f"https://{os.environ.get('HOST', 'localhost')}:{port}/",
             secret=webhook_secret,
         )
+        print("✅ Вебхук успешно подписан секретом.")
         
         # Запускаем сервер с тем же секретом
         await dp.handle_webhook(
@@ -324,7 +325,7 @@ async def main():
             secret=webhook_secret,
         )
     except Exception as e:
-        print(f"КРИТИЧЕСКАЯ ОШИБКА ПРИ ЗАПУСКЕ: {e}")
+        print(f"КРИТИЧЕСКАЯ ОШИБКА ПРИ ПОДПИСКЕ/ЗАПУСКЕ: {e}")
 
 if __name__ == "__main__":
     asyncio.run(main())
