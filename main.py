@@ -253,13 +253,10 @@ async def handle_bot_started(event: BotStarted):
         return
 
     user_history[user_id] = []
-    step = SCENARIOS.get(next_step, SCENARIOS["root"])
+      step = SCENARIOS.get(next_step, SCENARIOS["root"])
     keyboard = build_keyboard(next_step)
 
-    await event.answer(
-        step["text"],          # <-- только само значение, никаких text= или message=
-        attachments=[keyboard] if keyboard else None,
-    )
+    await event.answer(step["text"])   # <-- только текст, без attachments вообще
 
 # 2. Обработка нажатий на кнопки — РАБОЧАЯ ВЕРСИЯ
 @dp.message_callback()
